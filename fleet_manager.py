@@ -5,7 +5,7 @@ import functools
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 
-# 1.4 Custom Exception
+# Custom Exception
 class InsufficientBatteryError(Exception):
     """Raised when a robot doesn't have enough battery for a task."""
     def __init__(self, name, required, available):
@@ -15,7 +15,7 @@ class InsufficientBatteryError(Exception):
         message = f"{name} needs {required}% battery for this task but only has {available}%."
         super().__init__(message)
 
-# 1.1 The Robot Base Class
+# The Robot Base Class
 class Robot(ABC):
     manufacturer = "Cyberdyne"  # Class attribute shared by all robots
     population = 0              # Plain number, increases on creation
@@ -46,7 +46,7 @@ class Robot(ABC):
             raise InsufficientBatteryError(self.name, amount, self.battery)
         self.battery -= amount
 
-    # 1.7 Alternative Constructor (Week 2, Chapter 3.2)
+    # Alternative Constructor
     @classmethod
     def from_config(cls, config):
         # Uses dictionary .get() safely (Week 1, Chapter 5.4)
@@ -62,3 +62,42 @@ class Robot(ABC):
     def perform_task(self, **kwargs):
         """Every subclass MUST implement this."""
         pass
+
+    # Decorator with functools.wraps 
+def log_action(func):
+    @functools.wraps(func)  # This preserves the function name
+    def wrapper(*args, **kwargs):
+        logging.info(f"Starting {func.__name__}...")
+        result = func(*args, **kwargs)
+        logging.info(f"Finished {func.__name__}.")
+        return result
+    return wrapper
+
+# At Least Two Subclasses
+class CleaningRobot(Robot):
+    def __init__(self, name, battery=100, dust_capacity=500):
+        super().__init__(name, battery) # Let parent handle name/battery
+        self.dust_capacity = dust_capacity
+        self.dust_collected = 0
+        
+    @log_action
+    def perform_task(self, amount=10):
+        # Specific cost for cleaning
+        cost = 15
+        self.use_battery(cost)
+        self.dust_collected = min(self.dust_capacity, self.dust_collected + amount)
+        return f"{self.name} vacuumed {amount} dust units."
+
+class DroneRobot(Robot):
+    def __init__(self, name, battery=100, max_altitude=1000):
+        super().__init__(name, battery)
+        self.max_altitude = max_altitude
+        
+    @log_action
+    def perform_task(self, height=100):
+        # Specific cost for flying
+        cost = 25
+        self.use_battery(cost)
+        if height > self.max_altitude:
+            return f"{self.name} cannot fly that high!"
+        return f"{self.name} flew to {height} feet."
