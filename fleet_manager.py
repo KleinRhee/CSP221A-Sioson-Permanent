@@ -101,28 +101,3 @@ class DroneRobot(Robot):
         if height > self.max_altitude:
             return f"{self.name} cannot fly that high!"
         return f"{self.name} flew to {height} feet."
-
-    # Fleet Report
-def fleet_report(robots):
-    print("\n--- Fleet Report ---")
-    for bot in robots:
-        # Don't care if it's a Drone or Cleaning robot
-        print(str(bot)) 
-    print("--------------------\n")
-
-# Full try/except/else/finally
-def run_task_safely(robot, **kwargs):
-    try:
-        result = robot.perform_task(**kwargs)
-    except InsufficientBatteryError as e:
-        # Catch the specific error and log it, preventing a crash
-        logging.error(e)
-    else:
-        # Only runs if NO exception occurred
-        print(f"Success: {result}")
-    finally:
-        # Always runs
-        print(f"Final status: {robot.battery}% battery remaining.\n")
-
-        # OOPS I TYPED THIS BY MISTAKE
-print(10 / 0)
