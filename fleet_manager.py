@@ -49,7 +49,7 @@ class Robot(ABC):
     # Alternative Constructor
     @classmethod
     def from_config(cls, config):
-        # Uses dictionary .get() safely (Week 1, Chapter 5.4)
+        # Uses dictionary .get() safely
         return cls(config["name"], config.get("battery", 100))
         
     def __str__(self):
@@ -101,3 +101,25 @@ class DroneRobot(Robot):
         if height > self.max_altitude:
             return f"{self.name} cannot fly that high!"
         return f"{self.name} flew to {height} feet."
+
+    # Fleet Report
+def fleet_report(robots):
+    print("\n--- Fleet Report ---")
+    for bot in robots:
+        # Don't care if it's a Drone or Cleaning robot
+        print(str(bot)) 
+    print("--------------------\n")
+
+# Full try/except/else/finally
+def run_task_safely(robot, **kwargs):
+    try:
+        result = robot.perform_task(**kwargs)
+    except InsufficientBatteryError as e:
+        # We catch the specific error and log it, preventing a crash
+        logging.error(e)
+    else:
+        # Only runs if NO exception occurred
+        print(f"Success: {result}")
+    finally:
+        # Always runs
+        print(f"Final status: {robot.battery}% battery remaining.\n")
