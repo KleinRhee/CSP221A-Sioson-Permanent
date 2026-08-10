@@ -123,3 +123,44 @@ def run_task_safely(robot, **kwargs):
     finally:
         # Always runs
         print(f"Final status: {robot.battery}% battery remaining.\n")
+
+        # The Mutable Class Attribute Trap Demonstration
+class BuggyRobot:
+    logs = []  # DON'T DO THIS: Shared across every instance!
+
+    def add_log(self, entry):
+        self.logs.append(entry)
+
+class FixedRobot:
+    def __init__(self):
+        self.logs = []  # DO THIS: Each instance gets its own list
+
+# --- MAIN EXECUTION BLOCK ---
+if __name__ == "__main__":
+    # 1. Test Mutable Trap
+    print("--- 1.8 Mutable Trap Demo ---")
+    b1, b2 = BuggyRobot(), BuggyRobot()
+    b1.add_log("B1 booted up")
+    print(f"Buggy sharing: b2 sees b1's logs -> {b2.logs}")
+    
+    # 2. Test Alternative Constructor
+    config = {"name": "Aqua-Drone", "battery": 15}
+    drone = DroneRobot.from_config(config)
+    
+    # 3. Test Fleet & Subclasses
+    roomba = CleaningRobot("Roomba", battery=100)
+    fleet = [roomba, drone]
+    
+    fleet_report(fleet)
+    
+    # 4. Test run_task_safely and InsufficientBatteryError
+    print("--- Running Roomba Task ---")
+    run_task_safely(roomba, amount=20)
+    
+    print("--- Running Drone Task (Will Fail) ---")
+    # Drone only has 15 battery from config, costs 25 to fly!
+    run_task_safely(drone, height=500)
+    
+    # 5. Test functools.wraps checking
+    print("--- Functools Wraps Check ---")
+    print(f"Method name is preserved: {roomba.perform_task.__name__}")
