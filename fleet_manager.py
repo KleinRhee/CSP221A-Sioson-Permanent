@@ -1,13 +1,16 @@
-from abc import ABC, abstractmethod
 import logging
 import functools
+from abc import ABC, abstractmethod
 
-# Setup logging
+# Configure basic logging level
 logging.basicConfig(level=logging.INFO)
 
-# Custom Exception
+
+# -------------------------------------------------------------------
+# 1.4 Custom Exception
+# Handles specific cases where task battery requirements are not met.
+# -------------------------------------------------------------------
 class InsufficientBatteryError(Exception):
-    """Raised when a robot doesn't have enough battery for a task."""
     def __init__(self, name, required, available):
         self.name = name
         self.required = required
@@ -15,24 +18,26 @@ class InsufficientBatteryError(Exception):
         message = f"{name} needs {required}% battery for this task but only has {available}%."
         super().__init__(message)
 
-# The Robot Base Class
+
+# -------------------------------------------------------------------
+# 1.1 & 1.7 Robot Base Class
+# Abstract base class enforcing the interface for all robot models.
+# -------------------------------------------------------------------
 class Robot(ABC):
-    manufacturer = "Cyberdyne"  # Class attribute shared by all robots
-    population = 0              # Plain number, increases on creation
+    manufacturer = "Cyberdyne"  
+    population = 0              
     
     def __init__(self, name, battery=100):
         self.name = name
-        self.battery = battery  # This triggers the @property setter below
-        Robot.population += 1   # Modify the class attribute directly
+        self.battery = battery  
+        Robot.population += 1   
         
-    # @property controls attribute access
     @property
     def battery(self):
         return self._battery
         
     @battery.setter
     def battery(self, value):
-        # Clamping logic to keep battery between 0 and 100
         if value < 0:
             self._battery = 0
         elif value > 100:
@@ -42,14 +47,11 @@ class Robot(ABC):
 
     def use_battery(self, amount):
         if amount > self.battery:
-            # Polymorphism and Exceptions combined
             raise InsufficientBatteryError(self.name, amount, self.battery)
         self.battery -= amount
 
-    # Alternative Constructor
     @classmethod
     def from_config(cls, config):
-        # Uses dictionary .get() safely
         return cls(config["name"], config.get("battery", 100))
         
     def __str__(self):
@@ -60,12 +62,15 @@ class Robot(ABC):
         
     @abstractmethod
     def perform_task(self, **kwargs):
-        """Every subclass MUST implement this."""
         pass
 
-    # Decorator with functools.wraps 
+
+# -------------------------------------------------------------------
+# 1.6 Decorator
+# Wraps target methods to log execution start and end times.
+# -------------------------------------------------------------------
 def log_action(func):
-    @functools.wraps(func)  # This preserves the function name
+    @functools.wraps(func)
     def wrapper(*args, **kwargs):
         logging.info(f"Starting {func.__name__}...")
         result = func(*args, **kwargs)
@@ -73,20 +78,24 @@ def log_action(func):
         return result
     return wrapper
 
-# At Least Two Subclasses
+
+# -------------------------------------------------------------------
+# 1.2 Robot Subclasses
+# Concrete implementations of the Robot base class.
+# -------------------------------------------------------------------
 class CleaningRobot(Robot):
     def __init__(self, name, battery=100, dust_capacity=500):
-        super().__init__(name, battery) # Let parent handle name/battery
+        super().__init__(name, battery) 
         self.dust_capacity = dust_capacity
         self.dust_collected = 0
         
     @log_action
     def perform_task(self, amount=10):
-        # Specific cost for cleaning
         cost = 15
         self.use_battery(cost)
         self.dust_collected = min(self.dust_capacity, self.dust_collected + amount)
         return f"{self.name} vacuumed {amount} dust units."
+
 
 class DroneRobot(Robot):
     def __init__(self, name, battery=100, max_altitude=1000):
@@ -95,72 +104,75 @@ class DroneRobot(Robot):
         
     @log_action
     def perform_task(self, height=100):
-        # Specific cost for flying
         cost = 25
         self.use_battery(cost)
         if height > self.max_altitude:
             return f"{self.name} cannot fly that high!"
         return f"{self.name} flew to {height} feet."
 
-    # Fleet Report
+
+# -------------------------------------------------------------------
+# 1.3 Fleet Management Operations
+# Demonstrates polymorphism by operating on base class interface.
+# -------------------------------------------------------------------
 def fleet_report(robots):
     print("\n--- Fleet Report ---")
     for bot in robots:
-        # Don't care if it's a Drone or Cleaning robot
         print(str(bot)) 
     print("--------------------\n")
 
-# Full try/except/else/finally
+
+# -------------------------------------------------------------------
+# 1.5 Exception Handling
+# Safe wrapper for task execution using complete try/except structure.
+# -------------------------------------------------------------------
 def run_task_safely(robot, **kwargs):
     try:
         result = robot.perform_task(**kwargs)
     except InsufficientBatteryError as e:
-        # We catch the specific error and log it, preventing a crash
         logging.error(e)
     else:
-        # Only runs if NO exception occurred
         print(f"Success: {result}")
     finally:
-        # Always runs
         print(f"Final status: {robot.battery}% battery remaining.\n")
 
-        # The Mutable Class Attribute Trap Demonstration
+
+# -------------------------------------------------------------------
+# 1.8 Mutable Class Attribute Trap Demonstration
+# Proof of concept separating shared reference state from instance state.
+# -------------------------------------------------------------------
 class BuggyRobot:
-    logs = []  # DON'T DO THIS: Shared across every instance!
+    logs = []  
 
     def add_log(self, entry):
         self.logs.append(entry)
 
 class FixedRobot:
     def __init__(self):
-        self.logs = []  # DO THIS: Each instance gets its own list
+        self.logs = []  
 
-# --- MAIN EXECUTION BLOCK ---
+
+# -------------------------------------------------------------------
+# Main Execution Block
+# -------------------------------------------------------------------
 if __name__ == "__main__":
-    # 1. Test Mutable Trap
     print("--- 1.8 Mutable Trap Demo ---")
     b1, b2 = BuggyRobot(), BuggyRobot()
     b1.add_log("B1 booted up")
     print(f"Buggy sharing: b2 sees b1's logs -> {b2.logs}")
     
-    # 2. Test Alternative Constructor
     config = {"name": "Aqua-Drone", "battery": 15}
     drone = DroneRobot.from_config(config)
-    
-    # 3. Test Fleet & Subclasses
     roomba = CleaningRobot("Roomba", battery=100)
     fleet = [roomba, drone]
     
     fleet_report(fleet)
     
-    # 4. Test run_task_safely and InsufficientBatteryError
     print("--- Running Roomba Task ---")
     run_task_safely(roomba, amount=20)
     
     print("--- Running Drone Task (Will Fail) ---")
-    # Drone only has 15 battery from config, costs 25 to fly!
     run_task_safely(drone, height=500)
     
-    # 5. Test functools.wraps checking
     print("--- Functools Wraps Check ---")
     print(f"Method name is preserved: {roomba.perform_task.__name__}")
